@@ -17,7 +17,7 @@ class EventPublisher(Protocol):
 def service_bus_message_id(event: EventEnvelope) -> str:
     """Return a queue-wide stable ID scoped by provider and bounded to 64 bytes."""
 
-    return hashlib.sha256(f"{event.source}\0{event.id}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{event.source}\0{event.id}".encode()).hexdigest()
 
 
 class MemoryEventPublisher:

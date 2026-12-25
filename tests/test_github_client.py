@@ -1,5 +1,4 @@
 import json
-from typing import List
 from unittest.mock import MagicMock, call, patch
 
 import pytest
@@ -15,6 +14,11 @@ def make_response(status_code: int, body: object, reason: str = "") -> Response:
         content=json.dumps(body).encode(),
         headers={},
     )
+
+
+def test_client_rejects_non_https_base_url():
+    with pytest.raises(ValueError, match="HTTPS"):
+        GitHubApiClient(token="token", base_url="http://api.github.com")
 
 
 def test_get_repository_success():
@@ -45,7 +49,7 @@ def test_get_repository_success():
 
 def test_request_retries_then_succeeds(monkeypatch):
     session = MagicMock()
-    responses: List[object] = [Timeout("boom"), make_response(200, {"ok": True})]
+    responses: list[object] = [Timeout("boom"), make_response(200, {"ok": True})]
     session.request.side_effect = responses
 
     client = GitHubApiClient(

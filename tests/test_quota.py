@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from threading import Lock
 
 import pytest
@@ -86,7 +86,7 @@ def fixed_clock(value):
 
 def test_memory_quota_is_idempotent_and_repository_scoped():
     quota = MemoryDailyQuota(
-        now=fixed_clock(datetime(2026, 7, 22, 12, tzinfo=timezone.utc))
+        now=fixed_clock(datetime(2026, 7, 22, 12, tzinfo=UTC))
     )
 
     assert quota.allow("Owner/Repo", "event-1", 2) is True
@@ -97,7 +97,7 @@ def test_memory_quota_is_idempotent_and_repository_scoped():
 
 
 def test_memory_quota_resets_on_the_utc_date_boundary():
-    current = [datetime(2026, 7, 22, 23, 59, tzinfo=timezone.utc)]
+    current = [datetime(2026, 7, 22, 23, 59, tzinfo=UTC)]
     quota = MemoryDailyQuota(now=lambda: current[0])
 
     assert quota.allow("owner/repo", "event-1", 1) is True
@@ -108,7 +108,7 @@ def test_memory_quota_resets_on_the_utc_date_boundary():
 
 def test_memory_quota_never_over_admits_concurrent_events():
     quota = MemoryDailyQuota(
-        now=fixed_clock(datetime(2026, 7, 22, tzinfo=timezone.utc))
+        now=fixed_clock(datetime(2026, 7, 22, tzinfo=UTC))
     )
     with ThreadPoolExecutor(max_workers=16) as pool:
         results = list(
@@ -142,7 +142,7 @@ def test_azure_quota_uses_hashed_safe_keys_and_atomic_idempotent_reservations():
     table = FakeTable()
     quota = AzureTableDailyQuota(
         table_client=table,
-        now=fixed_clock(datetime(2026, 7, 22, 12, tzinfo=timezone.utc)),
+        now=fixed_clock(datetime(2026, 7, 22, 12, tzinfo=UTC)),
     )
 
     assert quota.allow("Owner/Repo#?\\", "delivery/1?#", 1) is True
@@ -163,7 +163,7 @@ def test_azure_quota_retries_etag_conflict_and_does_not_over_admit():
     table = FakeTable()
     quota = AzureTableDailyQuota(
         table_client=table,
-        now=fixed_clock(datetime(2026, 7, 22, 12, tzinfo=timezone.utc)),
+        now=fixed_clock(datetime(2026, 7, 22, 12, tzinfo=UTC)),
     )
     assert quota.allow("owner/repo", "event-1", 2) is True
     table.inject_update_conflict = True
@@ -180,7 +180,7 @@ def test_azure_quota_allows_an_accepted_event_after_limit_is_reached():
     table = FakeTable()
     quota = AzureTableDailyQuota(
         table_client=table,
-        now=fixed_clock(datetime(2026, 7, 22, 12, tzinfo=timezone.utc)),
+        now=fixed_clock(datetime(2026, 7, 22, 12, tzinfo=UTC)),
     )
 
     assert quota.allow("owner/repo", "event-1", 1) is True

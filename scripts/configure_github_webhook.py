@@ -5,14 +5,25 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import urllib.error
+import urllib.parse
 import urllib.request
-from typing import Any, Mapping
-
+from collections.abc import Mapping
+from typing import Any
 
 # Push is the safe default because only repository writers can create it. Public
 # PR/comment/check activity requires explicit admission configuration and opt-in.
 DEFAULT_EVENTS = ["push"]
+_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirectHandler())
 
 
 def github_request(
@@ -21,6 +32,8 @@ def github_request(
     token: str,
     payload: Mapping[str, Any] | None = None,
 ) -> Any:
+    if not path.startswith("/"):
+        raise RuntimeError("GitHub API path must be absolute")
     data = json.dumps(payload).encode() if payload is not None else None
     request = urllib.request.Request(
         f"https://api.github.com{path}",
@@ -35,7 +48,7 @@ def github_request(
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with _OPENER.open(request, timeout=30) as response:
             return json.loads(response.read() or b"{}")
     except urllib.error.HTTPError as exc:
         details = exc.read().decode(errors="replace")
@@ -51,6 +64,11 @@ def configure(
 ) -> Mapping[str, Any]:
     if not token or not secret:
         raise RuntimeError("GITHUB_TOKEN and GITHUB_WEBHOOK_SECRET are required")
+    if not _REPO_RE.fullmatch(repo):
+        raise RuntimeError("repo must be owner/name")
+    parsed_url = urllib.parse.urlsplit(url)
+    if parsed_url.scheme != "https" or not parsed_url.netloc:
+        raise RuntimeError("webhook URL must be HTTPS")
     hooks: list[Mapping[str, Any]] = []
     for page in range(1, 101):
         batch = github_request(

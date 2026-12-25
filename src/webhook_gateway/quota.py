@@ -5,11 +5,10 @@ from __future__ import annotations
 import hashlib
 import threading
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from .azure_tables import preprovisioned_table_client
-
 
 Clock = Callable[[], datetime]
 
@@ -21,7 +20,7 @@ class DailyQuota(Protocol):
 
 
 def _utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _validated_inputs(repository: str, event_id: str, limit: int) -> tuple[str, str]:
@@ -40,11 +39,11 @@ def _utc_date(clock: Clock) -> str:
     value = clock()
     if value.tzinfo is None or value.utcoffset() is None:
         raise ValueError("quota clock must return a timezone-aware datetime")
-    return value.astimezone(timezone.utc).date().isoformat()
+    return value.astimezone(UTC).date().isoformat()
 
 
 def _digest(namespace: str, value: str) -> str:
-    material = f"{namespace}\0{len(value)}\0{value}".encode("utf-8")
+    material = f"{namespace}\0{len(value)}\0{value}".encode()
     return hashlib.sha256(material).hexdigest()
 
 

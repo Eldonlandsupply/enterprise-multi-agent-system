@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import logging
 import os
-from datetime import datetime, timedelta, timezone
+from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from time import perf_counter
-from typing import Any, Mapping
+from typing import Any
 from urllib.parse import urlsplit
 
 import azure.functions as func
@@ -41,8 +42,8 @@ from src.webhook_gateway.settings import (
 )
 from src.webhook_gateway.worker import EventProcessor, ProcessingResult
 
-
 app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)
+LOGGER = logging.getLogger(__name__)
 
 
 @lru_cache(maxsize=1)
@@ -153,7 +154,7 @@ def _error_response(exc: Exception) -> func.HttpResponse:
             {"error": {"code": exc.code, "message": exc.message}},
             exc.status_code,
         )
-    logging.exception("Webhook processing failed")
+    LOGGER.error("Webhook processing failed", exc_info=exc)
     return _json_response(
         {"error": {"code": "internal_error", "message": "Request failed"}},
         500,
@@ -168,12 +169,12 @@ def _parse_expiration(value: Any) -> datetime:
         if not text:
             raise RuntimeError("Graph subscription omitted expirationDateTime")
         try:
-            parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            parsed = datetime.fromisoformat(text)
         except ValueError as exc:
             raise RuntimeError("Graph subscription expiration is invalid") from exc
     if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 def _safe_subscription_response(state: OneDriveSubscriptionState, reused: bool):
@@ -287,7 +288,7 @@ def _ensure_onedrive_subscription(
         if not subscription_id:
             raise RuntimeError("Graph subscription omitted id")
         expiration = _parse_expiration(selected.get("expirationDateTime"))
-        if expiration <= datetime.now(timezone.utc) + timedelta(days=7):
+        if expiration <= datetime.now(UTC) + timedelta(days=7):
             try:
                 selected = graph.renew_subscription(subscription_id, lifetime_days=28)
                 expiration = _parse_expiration(selected.get("expirationDateTime"))
@@ -337,13 +338,13 @@ def health(_: func.HttpRequest) -> func.HttpResponse:
             state = build_onedrive_subscription_store().get(drive_id)
             subscription_ready = bool(
                 state
-                and state.expiration > datetime.now(timezone.utc)
+                and state.expiration > datetime.now(UTC)
                 and state.resource == resource
                 and _normalized_https_url(state.notification_url)
                 == _normalized_https_url(notification_url)
             )
         except Exception:
-            logging.exception("OneDrive state health check failed")
+            LOGGER.exception("OneDrive state health check failed")
     configuration = {
         "github_webhook": is_configured_secret(settings.github_webhook_secret),
         "github_admission": bool(
@@ -512,6 +513,20 @@ def anthropic_webhook(req: func.HttpRequest) -> func.HttpResponse:
 def onedrive_webhook(req: func.HttpRequest) -> func.HttpResponse:
     validation_token = req.params.get("validationToken")
     if validation_token is not None:
+        if (
+            not validation_token
+            or len(validation_token) > 4096
+            or any(ord(char) < 32 or ord(char) == 127 for char in validation_token)
+        ):
+            return _json_response(
+                {
+                    "error": {
+                        "code": "invalid_validation_token",
+                        "message": "Invalid validation token",
+                    }
+                },
+                400,
+            )
         return func.HttpResponse(
             validation_token,
             status_code=200,
@@ -537,13 +552,13 @@ def onedrive_webhook(req: func.HttpRequest) -> func.HttpResponse:
             expected_tenant_id=settings.onedrive_tenant_id,
         )
         elapsed_ms = round((perf_counter() - started) * 1000)
-        logging.info(
+        LOGGER.info(
             "OneDrive webhook accepted enqueued=%s elapsed_ms=%s",
             result.accepted,
             elapsed_ms,
         )
         if elapsed_ms > 2_000:
-            logging.warning("OneDrive webhook acknowledgement exceeded 2 seconds")
+            LOGGER.warning("OneDrive webhook acknowledgement exceeded 2 seconds")
         return _json_response(result.to_dict(), 202)
     except Exception as exc:
         return _error_response(exc)
@@ -580,7 +595,7 @@ def dispatch_pending_webhooks(timer: func.TimerRequest) -> None:
             publisher.publish(event)
             store.mark_sent(event)
         except Exception:
-            logging.exception(
+            LOGGER.exception(
                 "Pending intake dispatch failed source=%s event_id=%s",
                 event.source,
                 event.id,
@@ -606,7 +621,7 @@ def _dispatch_result_record(private_event: EventEnvelope) -> None:
     except RuntimeError:
         # The public result is already durable. Leaving the cursor unchanged makes
         # the delta range replayable; do not strand the completed result forever.
-        logging.exception(
+        LOGGER.exception(
             "OneDrive cursor acknowledgement failed after result publication; "
             "delta changes will be replayed"
         )
@@ -626,7 +641,7 @@ def dispatch_pending_results(timer: func.TimerRequest) -> None:
         try:
             _dispatch_result_record(event)
         except Exception:
-            logging.exception("Pending result dispatch failed event_id=%s", event.id)
+            LOGGER.exception("Pending result dispatch failed event_id=%s", event.id)
 
 
 def _enqueue_onedrive_reconciliation(
@@ -637,7 +652,7 @@ def _enqueue_onedrive_reconciliation(
         return
     resource = state.resource if state else f"drives/{drive_id}/root"
     subscription_id = state.subscription_id if state else f"drive:{drive_id}"
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     event = EventEnvelope(
         id=f"reconcile:{drive_id}:{now.strftime('%Y%m%d%H')}",
         source="onedrive",
@@ -669,14 +684,14 @@ def maintain_onedrive_subscription(timer: func.TimerRequest) -> None:
 
     settings = get_settings()
     if not settings.onedrive_drive_id:
-        logging.warning("OneDrive maintenance skipped: drive is not configured")
+        LOGGER.warning("OneDrive maintenance skipped: drive is not configured")
         return
     states = build_onedrive_subscription_store()
     state = states.get(settings.onedrive_drive_id)
     try:
         state, _ = _ensure_onedrive_subscription(settings)
     except Exception:
-        logging.exception(
+        LOGGER.exception(
             "OneDrive subscription repair failed; continuing with delta reconciliation"
         )
     _enqueue_onedrive_reconciliation(settings, state)
@@ -716,4 +731,4 @@ def process_event(message: func.ServiceBusMessage) -> None:
     except Exception:
         # The private result and OneDrive checkpoint are durable. The result
         # dispatcher retries the exact winner without rerunning paid model calls.
-        logging.exception("Result dispatch deferred event_id=%s", staged.event.id)
+        LOGGER.exception("Result dispatch deferred event_id=%s", staged.event.id)

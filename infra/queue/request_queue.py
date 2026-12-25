@@ -6,8 +6,9 @@ import asyncio
 import random
 import time
 from collections import defaultdict
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable, Dict, Mapping, Optional
+from typing import Any
 
 
 @dataclass
@@ -29,7 +30,7 @@ class RateLimitedQueueMetrics:
     queue_depth: int = 0
     average_wait_time: float = 0.0
     last_backoff_seconds: float = 0.0
-    retry_after_by_host: Dict[str, float] = field(default_factory=dict)
+    retry_after_by_host: dict[str, float] = field(default_factory=dict)
     _wait_samples: list[float] = field(default_factory=list, repr=False)
 
     def record_wait(self, duration_seconds: float) -> None:
@@ -50,7 +51,7 @@ class _QueuedRequest:
     enqueued_at: float
     attempt: int = 0
 
-    def next_attempt(self) -> "_QueuedRequest":
+    def next_attempt(self) -> _QueuedRequest:
         return _QueuedRequest(
             host=self.host,
             request_fn=self.request_fn,
@@ -86,9 +87,15 @@ class RateLimitedRequestQueue:
         self._jitter_ratio = jitter_ratio
         self._metrics = RateLimitedQueueMetrics()
         self._workers: list[asyncio.Task[None]] = []
-        self._host_semaphores: Dict[str, asyncio.Semaphore] = {}
-        self._host_backoff: Dict[str, float] = {}
+        self._background_tasks: set[asyncio.Task[None]] = set()
+        self._host_semaphores: dict[str, asyncio.Semaphore] = {}
+        self._host_backoff: dict[str, float] = {}
         self._closed = False
+
+    def _spawn(self, coro: Awaitable[None]) -> None:
+        task = asyncio.create_task(coro)
+        self._background_tasks.add(task)
+        task.add_done_callback(self._background_tasks.discard)
 
     @property
     def metrics(self) -> RateLimitedQueueMetrics:
@@ -112,6 +119,10 @@ class RateLimitedRequestQueue:
         for _ in self._workers:
             await self._queue.put(None)
         await asyncio.gather(*self._workers, return_exceptions=True)
+        for task in list(self._background_tasks):
+            task.cancel()
+        if self._background_tasks:
+            await asyncio.gather(*self._background_tasks, return_exceptions=True)
 
     async def enqueue(
         self,
@@ -132,7 +143,7 @@ class RateLimitedRequestQueue:
         secondary_limit = outcome.headers.get("x-ratelimit-remaining") == "0"
         return is_rate_limited or secondary_limit
 
-    def _parse_retry_after(self, headers: Mapping[str, str]) -> Optional[float]:
+    def _parse_retry_after(self, headers: Mapping[str, str]) -> float | None:
         retry_after = headers.get("retry-after") or headers.get("Retry-After")
         if retry_after is None:
             return None
@@ -141,7 +152,7 @@ class RateLimitedRequestQueue:
         except ValueError:
             return None
 
-    def _backoff_delay(self, attempt: int, retry_after_header: Optional[float]) -> float:
+    def _backoff_delay(self, attempt: int, retry_after_header: float | None) -> float:
         if retry_after_header is not None:
             delay = retry_after_header
         else:
@@ -172,7 +183,7 @@ class RateLimitedRequestQueue:
             try:
                 async with semaphore:
                     outcome = await queued.request_fn()
-            except Exception as exc:  # noqa: BLE001 - propagate failure to caller
+            except Exception as exc:
                 self._try_set_future_exception(queued.future, exc)
                 self._queue.task_done()
                 self._metrics.queue_depth = self._queue.qsize()
@@ -185,7 +196,7 @@ class RateLimitedRequestQueue:
                 self._host_backoff[queued.host] = time.monotonic() + delay
                 self._queue.task_done()
                 self._metrics.queue_depth = self._queue.qsize()
-                asyncio.create_task(self._requeue_after_delay(queued, delay))
+                self._spawn(self._requeue_after_delay(queued, delay))
                 continue
 
             if self._try_set_future_result(queued.future, outcome):
@@ -233,7 +244,7 @@ class FakeResponse:
     """Lightweight response container for tests and adapters."""
 
     status: int
-    headers: Dict[str, Any] = field(default_factory=dict)
+    headers: dict[str, Any] = field(default_factory=dict)
     payload: Any = None
 
 
@@ -242,7 +253,7 @@ class BackoffEvent:
     host: str
     attempt: int
     delay: float
-    retry_after: Optional[float]
+    retry_after: float | None
     status: int
 
 
@@ -250,8 +261,8 @@ class QueueMetrics:
     """Alternative metrics implementation for RequestQueue."""
 
     def __init__(self) -> None:
-        self.queue_depths: Dict[str, int] = defaultdict(int)
-        self.wait_times: Dict[str, list[float]] = defaultdict(list)
+        self.queue_depths: dict[str, int] = defaultdict(int)
+        self.wait_times: dict[str, list[float]] = defaultdict(list)
         self.backoff_events: list[BackoffEvent] = []
 
     def record_depth(self, host: str, depth: int) -> None:
@@ -261,7 +272,7 @@ class QueueMetrics:
         self.wait_times[host].append(wait_time)
 
     def record_backoff(
-        self, host: str, attempt: int, delay: float, retry_after: Optional[float], status: int
+        self, host: str, attempt: int, delay: float, retry_after: float | None, status: int
     ) -> None:
         self.backoff_events.append(BackoffEvent(host, attempt, delay, retry_after, status))
 
@@ -297,7 +308,7 @@ class RequestQueue:
         base_backoff: float = 0.5,
         max_backoff: float = 30.0,
         jitter: float = 0.25,
-        metrics: Optional[QueueMetrics] = None,
+        metrics: QueueMetrics | None = None,
         randomizer: Callable[[float, float], float] = random.uniform,
     ) -> None:
         self._default_concurrency = max(1, default_concurrency)
@@ -306,8 +317,14 @@ class RequestQueue:
         self._jitter = jitter
         self._metrics = metrics or QueueMetrics()
         self._randomizer = randomizer
-        self._host_states: Dict[str, _HostState] = {}
+        self._host_states: dict[str, _HostState] = {}
+        self._background_tasks: set[asyncio.Task[None]] = set()
         self._closed = False
+
+    def _spawn(self, coro: Awaitable[None]) -> None:
+        task = asyncio.create_task(coro)
+        self._background_tasks.add(task)
+        task.add_done_callback(self._background_tasks.discard)
 
     @property
     def metrics(self) -> QueueMetrics:
@@ -392,7 +409,7 @@ class RequestQueue:
 
         # Requeue the task after waiting
         task.enqueued_at = time.monotonic() + delay_with_jitter
-        asyncio.create_task(self._requeue_after_delay(state.queue, task, delay_with_jitter))
+        self._spawn(self._requeue_after_delay(state.queue, task, delay_with_jitter))
 
     async def _requeue_after_delay(self, queue: asyncio.Queue[_RequestTask], task: _RequestTask, delay: float) -> None:
         await asyncio.sleep(delay)
@@ -425,8 +442,12 @@ class RequestQueue:
                     await worker
                 except asyncio.CancelledError:
                     pass
+        for pending in list(self._background_tasks):
+            pending.cancel()
+        if self._background_tasks:
+            await asyncio.gather(*self._background_tasks, return_exceptions=True)
 
-    async def __aenter__(self) -> "RequestQueue":
+    async def __aenter__(self) -> RequestQueue:
         return self
 
     async def __aexit__(self, exc_type, exc, tb) -> None:

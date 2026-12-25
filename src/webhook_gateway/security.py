@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import time
-from typing import Callable
+from collections.abc import Callable
 
 from .errors import WebhookError
 
@@ -22,6 +22,15 @@ def _require_secret(secret: str, name: str) -> bytes:
     return secret.encode("utf-8")
 
 
+def digest_equals(left: str, right: str) -> bool:
+    """Compare secrets without leaking length or rejecting non-ASCII input."""
+
+    try:
+        return hmac.compare_digest(left.encode("utf-8"), right.encode("utf-8"))
+    except (TypeError, ValueError):
+        return False
+
+
 def verify_github_signature(body: bytes, signature: str, secret: str) -> None:
     """Verify GitHub's X-Hub-Signature-256 over the exact raw body."""
 
@@ -35,7 +44,7 @@ def verify_github_signature(body: bytes, signature: str, secret: str) -> None:
             _require_secret(secret, "GITHUB_WEBHOOK_SECRET"), body, hashlib.sha256
         ).hexdigest()
     )
-    if not hmac.compare_digest(expected, signature):
+    if not digest_equals(expected, signature):
         raise WebhookError(401, "invalid_signature", "Invalid GitHub signature")
 
 
@@ -76,7 +85,7 @@ def verify_timestamped_signature(
         signed_payload,
         hashlib.sha256,
     ).hexdigest()
-    if not hmac.compare_digest(expected, supplied):
+    if not digest_equals(expected, supplied):
         raise WebhookError(401, "invalid_signature", "Invalid webhook signature")
 
 
@@ -85,5 +94,5 @@ def verify_client_state(received: str | None, expected: str) -> None:
 
     if not received or not is_configured_secret(expected):
         raise WebhookError(401, "invalid_client_state", "Invalid client state")
-    if not hmac.compare_digest(received, expected):
+    if not digest_equals(received, expected):
         raise WebhookError(401, "invalid_client_state", "Invalid client state")

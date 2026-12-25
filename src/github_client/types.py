@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Literal, Optional, TypedDict
+from typing import Any, Literal, TypedDict
 
 
 class User(TypedDict, total=False):
@@ -14,17 +14,17 @@ class Repository(TypedDict, total=False):
     private: bool
     owner: User
     html_url: str
-    description: Optional[str]
+    description: str | None
 
 
 class ErrorResponse(TypedDict, total=False):
     message: str
-    documentation_url: Optional[str]
-    errors: Optional[List[Any]]
+    documentation_url: str | None
+    errors: list[Any] | None
 
 
 HttpMethod = Literal["GET", "POST", "PUT", "PATCH", "DELETE"]
 
-Payload = Dict[str, Any]
-Headers = Dict[str, str]
+Payload = dict[str, Any]
+Headers = dict[str, str]
 JSONValue = Any

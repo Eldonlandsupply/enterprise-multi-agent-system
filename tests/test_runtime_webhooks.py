@@ -1,6 +1,6 @@
 import base64
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import anthropic
@@ -29,7 +29,7 @@ def test_anthropic_endpoint_accepts_real_sdk_signed_managed_agent_event(monkeypa
         },
         separators=(",", ":"),
     )
-    timestamp = datetime.now(timezone.utc)
+    timestamp = datetime.now(UTC)
     headers = {
         "webhook-id": "msg_1",
         "webhook-timestamp": str(int(timestamp.timestamp())),

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import re
-from typing import Mapping, Protocol
+from collections.abc import Mapping
+from typing import Protocol
 
 from .events import EventEnvelope, event_payload_hash
-
 
 POINTER_KEY = "_event_blob"
 
@@ -69,7 +69,7 @@ class AzureBlobEventPayloadStore:
         content_hash = hashlib.sha256(payload).hexdigest()
         payload_hash = event_payload_hash(event)
         event_key = hashlib.sha256(
-            f"{event.source}\0{event.id}".encode("utf-8")
+            f"{event.source}\0{event.id}".encode()
         ).hexdigest()
         safe_source = re.sub(r"[^a-z0-9-]", "-", event.source.lower()).strip("-")
         blob_name = f"events/{safe_source or 'unknown'}/{event_key}/{content_hash}.json"
@@ -86,7 +86,9 @@ class AzureBlobEventPayloadStore:
                 metadata.get("sha256") != content_hash
                 or metadata.get("payloadhash") != payload_hash
             ):
-                raise RuntimeError("Existing event blob has invalid integrity metadata")
+                raise RuntimeError(
+                    "Existing event blob has invalid integrity metadata"
+                ) from None
 
         return EventEnvelope(
             id=event.id,

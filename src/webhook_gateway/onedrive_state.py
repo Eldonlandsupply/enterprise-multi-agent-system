@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import threading
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from .azure_tables import preprovisioned_table_client
@@ -34,9 +34,9 @@ class OneDriveSubscriptionState:
             raise TypeError("expiration must be a datetime")
         expiration = self.expiration
         if expiration.tzinfo is None:
-            expiration = expiration.replace(tzinfo=timezone.utc)
+            expiration = expiration.replace(tzinfo=UTC)
         else:
-            expiration = expiration.astimezone(timezone.utc)
+            expiration = expiration.astimezone(UTC)
         object.__setattr__(self, "expiration", expiration)
 
 
@@ -126,7 +126,7 @@ class AzureTableOneDriveSubscriptionStore:
         )
 
     def save(self, state: OneDriveSubscriptionState) -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         self._table.upsert_entity(
             {
                 "PartitionKey": self._PARTITION_KEY,
@@ -147,7 +147,7 @@ class AzureTableOneDriveSubscriptionStore:
             expiration = value
         elif isinstance(value, str):
             try:
-                expiration = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                expiration = datetime.fromisoformat(value)
             except ValueError as exc:
                 raise RuntimeError(
                     "Stored OneDrive subscription expiration is invalid"
@@ -156,5 +156,5 @@ class AzureTableOneDriveSubscriptionStore:
             raise RuntimeError("Stored OneDrive subscription expiration is invalid")
 
         if expiration.tzinfo is None:
-            return expiration.replace(tzinfo=timezone.utc)
-        return expiration.astimezone(timezone.utc)
+            return expiration.replace(tzinfo=UTC)
+        return expiration.astimezone(UTC)

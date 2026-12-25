@@ -26,19 +26,36 @@ Example workflow:
 ```yaml
 # .github/workflows/rollback-example.yml
 name: Rollback
-on:
+"on":
   workflow_dispatch:
     inputs:
       environment:
-        description: 'Environment to roll back'
+        description: Environment to roll back
         required: true
-        default: 'production'
+        default: production
+        type: choice
+        options:
+          - production
+          - staging
+permissions:
+  contents: read
 jobs:
   rollback:
     runs-on: ubuntu-latest
     steps:
       - name: Rollback
-        run: echo "Rolling back ${{ github.event.inputs.environment }}"
+        env:
+          ROLLBACK_ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          case "$ROLLBACK_ENVIRONMENT" in
+            production|staging)
+              echo "Rolling back ${ROLLBACK_ENVIRONMENT}"
+              ;;
+            *)
+              echo "Unsupported environment"
+              exit 1
+              ;;
+          esac
 ```
 
 ## Best practices

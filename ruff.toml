@@ -1,0 +1,30 @@
+target-version = "py311"
+src = ["src", "tests", "scripts", "infra", "."]
+
+[lint]
+select = [
+    "E4",
+    "E7",
+    "E9",
+    "F",
+    "I",
+    "B",
+    "UP",
+    "BLE",
+    "LOG",
+    "EXE",
+    "FURB",
+    "RUF",
+]
+ignore = [
+    # Public parsers raise ValueError for invalid payload shapes; tests depend on it.
+    "TRY004",
+]
+
+[lint.per-file-ignores]
+# HTTP and timer boundaries must convert unexpected failures into safe responses
+# or retry logs without leaking stack traces to callers.
+"function_app.py" = ["BLE001"]
+# Queue workers propagate unexpected request failures to the waiting caller.
+"infra/queue/request_queue.py" = ["BLE001"]
+"tests/**" = ["E402"]

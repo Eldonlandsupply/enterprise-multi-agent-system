@@ -1,6 +1,6 @@
 import hashlib
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import ModuleType
 
 import pytest
@@ -16,7 +16,7 @@ def subscription(**overrides):
     values = {
         "subscription_id": "subscription-1",
         "drive_id": "drive/with?unsafe#table-key",
-        "expiration": datetime(2026, 8, 19, 12, 0, tzinfo=timezone.utc),
+        "expiration": datetime(2026, 8, 19, 12, 0, tzinfo=UTC),
         "resource": "/drives/drive-1/root",
         "notification_url": "https://hooks.example.com/api/webhooks/onedrive",
     }
@@ -42,7 +42,7 @@ def test_memory_store_round_trips_and_replaces_by_drive():
 def test_state_normalizes_naive_expiration_to_utc():
     state = subscription(expiration=datetime(2026, 8, 19, 12, 0))
 
-    assert state.expiration == datetime(2026, 8, 19, 12, 0, tzinfo=timezone.utc)
+    assert state.expiration == datetime(2026, 8, 19, 12, 0, tzinfo=UTC)
 
 
 class FakeResourceNotFoundError(Exception):

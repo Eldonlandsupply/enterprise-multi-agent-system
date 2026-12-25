@@ -1,7 +1,7 @@
 import io
 import json
 import urllib.error
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -48,7 +48,7 @@ def _state(*, notification_url="https://gateway.example.com/api/webhooks/onedriv
     return OneDriveSubscriptionState(
         subscription_id="subscription-old",
         drive_id="drive-1",
-        expiration=datetime.now(timezone.utc) + timedelta(days=20),
+        expiration=datetime.now(UTC) + timedelta(days=20),
         resource="drives/drive-1/root",
         notification_url=notification_url,
     )
@@ -111,7 +111,7 @@ def test_bootstrap_deletes_stale_callback_before_replacement(monkeypatch):
         "notificationUrl": "https://old.example.com/api/webhooks/onedrive",
         "lifecycleNotificationUrl": "https://old.example.com/api/webhooks/onedrive",
         "expirationDateTime": (
-            datetime.now(timezone.utc) + timedelta(days=20)
+            datetime.now(UTC) + timedelta(days=20)
         ).isoformat(),
     }
 
@@ -137,7 +137,7 @@ def test_bootstrap_deletes_stale_callback_before_replacement(monkeypatch):
                 "notificationUrl": kwargs["notification_url"],
                 "lifecycleNotificationUrl": kwargs["lifecycle_notification_url"],
                 "expirationDateTime": (
-                    datetime.now(timezone.utc) + timedelta(days=28)
+                    datetime.now(UTC) + timedelta(days=28)
                 ).isoformat(),
             }
 
@@ -190,7 +190,7 @@ def test_health_rejects_expired_or_stale_onedrive_state(monkeypatch):
         OneDriveSubscriptionState(
             subscription_id="expired",
             drive_id="drive-1",
-            expiration=datetime.now(timezone.utc) - timedelta(minutes=1),
+            expiration=datetime.now(UTC) - timedelta(minutes=1),
             resource="drives/drive-1/root",
             notification_url="https://old.example.com/api/webhooks/onedrive",
         )
