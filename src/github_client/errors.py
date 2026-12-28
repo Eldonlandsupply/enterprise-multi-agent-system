@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import Optional
 
 
 @dataclass
@@ -9,7 +8,7 @@ class ApiError(Exception):
     status_code: int
     message: str
     operation: str
-    details: Optional[dict] = None
+    details: dict | None = None
 
     def __str__(self) -> str:  # pragma: no cover - simple formatter
         base = f"{self.operation} failed with status {self.status_code}: {self.message}"

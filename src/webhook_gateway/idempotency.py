@@ -6,13 +6,12 @@ import hashlib
 import sqlite3
 import threading
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from itertools import islice
 from typing import Literal, Protocol
 
-from .events import EventEnvelope, event_payload_hash
-
 from .azure_tables import preprovisioned_table_client
+from .events import EventEnvelope, event_payload_hash
 from .payloads import EventPayloadStore
 
 
@@ -145,7 +144,7 @@ class SqliteIdempotencyStore:
     def stage(self, event: EventEnvelope) -> StagedEvent:
         payload = event.to_json()
         payload_hash = event_payload_hash(event)
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._lock, self._connection:
             cursor = self._connection.execute(
                 """
@@ -170,7 +169,7 @@ class SqliteIdempotencyStore:
         return StagedEvent(EventEnvelope.from_json(row[0]), row[2], created)
 
     def mark_sent(self, event: EventEnvelope) -> None:
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._lock, self._connection:
             cursor = self._connection.execute(
                 """
@@ -271,8 +270,8 @@ class AzureTableIdempotencyStore:
                     "DispatchPayload": dispatch_event.to_json(),
                     "State": "pending",
                     "Attempts": 0,
-                    "CreatedAt": datetime.now(timezone.utc),
-                    "UpdatedAt": datetime.now(timezone.utc),
+                    "CreatedAt": datetime.now(UTC),
+                    "UpdatedAt": datetime.now(UTC),
                 }
             )
         except ResourceExistsError:
@@ -292,7 +291,7 @@ class AzureTableIdempotencyStore:
                 "PartitionKey": event.source,
                 "RowKey": self._row_key(event.id),
                 "State": "sent",
-                "UpdatedAt": datetime.now(timezone.utc),
+                "UpdatedAt": datetime.now(UTC),
             },
             mode=self._update_mode,
         )

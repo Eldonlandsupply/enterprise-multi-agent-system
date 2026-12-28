@@ -1,6 +1,8 @@
 import json
 import time
-from typing import Any, Dict, Iterable, List, Optional, TypeVar
+import urllib.parse
+from collections.abc import Iterable
+from typing import Any, TypeVar
 
 from .errors import ApiError
 from .http import ConnectionError, Response, Session, Timeout
@@ -19,8 +21,11 @@ class GitHubApiClient:
         timeout: float = 10.0,
         max_retries: int = 3,
         backoff_factor: float = 0.5,
-        session: Optional[Session] = None,
+        session: Session | None = None,
     ) -> None:
+        parsed = urllib.parse.urlsplit(base_url)
+        if parsed.scheme != "https" or not parsed.netloc:
+            raise ValueError("GitHub API base URL must be an HTTPS origin")
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.max_retries = max_retries
@@ -36,7 +41,7 @@ class GitHubApiClient:
         path = f"/repos/{owner}/{repo}"
         return self._request("GET", path, operation="get_repository")
 
-    def paginate(self, path: str, params: Optional[Dict[str, Any]] = None) -> Iterable[JSONValue]:
+    def paginate(self, path: str, params: dict[str, Any] | None = None) -> Iterable[JSONValue]:
         """Iterate through paginated GitHub resources using `page` and `per_page` parameters."""
 
         page = 1
@@ -45,7 +50,7 @@ class GitHubApiClient:
 
         while True:
             params["page"] = page
-            data: List[JSONValue] = self._request(
+            data: list[JSONValue] = self._request(
                 "GET",
                 path,
                 params=params,
@@ -53,8 +58,7 @@ class GitHubApiClient:
             )
             if not data:
                 break
-            for item in data:
-                yield item
+            yield from data
             page += 1
 
     def _request(
@@ -63,12 +67,12 @@ class GitHubApiClient:
         path: str,
         *,
         operation: str,
-        params: Optional[Dict[str, Any]] = None,
-        json_body: Optional[Payload] = None,
+        params: dict[str, Any] | None = None,
+        json_body: Payload | None = None,
     ) -> T:
         url = f"{self.base_url}{path}"
         headers = self.default_headers
-        last_error: Optional[ApiError] = None
+        last_error: ApiError | None = None
 
         for attempt in range(1, self.max_retries + 2):
             try:
@@ -109,7 +113,7 @@ class GitHubApiClient:
 
     def _build_error(self, response: Response, operation: str) -> ApiError:
         message = response.reason or "Request failed"
-        details: Optional[ErrorResponse] = None
+        details: ErrorResponse | None = None
 
         try:
             body = response.json()

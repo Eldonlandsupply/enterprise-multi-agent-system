@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
-from typing import Any, Mapping, Protocol
+from typing import Any, Protocol
 
 from .events import EventEnvelope
-
 
 ANALYSIS_SCHEMA: dict[str, Any] = {
     "type": "object",

@@ -5,12 +5,12 @@ from __future__ import annotations
 import hashlib
 import threading
 import uuid
-from datetime import datetime, timedelta, timezone
-from typing import Any, Mapping, Protocol
-
-from .events import EventEnvelope
+from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
+from typing import Any, Protocol
 
 from .azure_tables import preprovisioned_table_client
+from .events import EventEnvelope
 from .onedrive import DeltaTokenExpired, GraphClient
 
 
@@ -45,7 +45,7 @@ class MemoryDeltaCursorStore:
             self._committed_owners.pop(drive_id, None)
 
     def acquire(self, drive_id: str, owner: str, lease_seconds: int = 720) -> bool:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         with self._lock:
             existing = self._leases.get(drive_id)
             if existing and existing[1] > now and existing[0] != owner:
@@ -61,7 +61,7 @@ class MemoryDeltaCursorStore:
                 return False
             self._leases[drive_id] = (
                 owner,
-                datetime.now(timezone.utc) + timedelta(seconds=lease_seconds),
+                datetime.now(UTC) + timedelta(seconds=lease_seconds),
             )
             return True
 
@@ -144,7 +144,7 @@ class AzureTableDeltaCursorStore:
                 "DriveId": drive_id,
                 "DeltaLink": delta_link,
                 "CommittedLeaseOwner": "",
-                "UpdatedAt": datetime.now(timezone.utc),
+                "UpdatedAt": datetime.now(UTC),
             },
             mode=self._update_mode,
         )
@@ -156,7 +156,7 @@ class AzureTableDeltaCursorStore:
         except ImportError as exc:  # pragma: no cover - deployment dependency
             raise RuntimeError("azure-core is required") from exc
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         lease_until = now + timedelta(seconds=lease_seconds)
         entity = self._get_entity(drive_id)
         if entity is None:
@@ -208,7 +208,7 @@ class AzureTableDeltaCursorStore:
         entity = self._get_entity(drive_id)
         if entity is None or str(entity.get("LeaseOwner") or "") != owner:
             return False
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         entity.update(
             {
                 "LeaseUntil": now + timedelta(seconds=lease_seconds),
@@ -242,7 +242,7 @@ class AzureTableDeltaCursorStore:
             return True
         if str(entity.get("LeaseOwner") or "") != owner:
             return False
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         entity.update(
             {
                 "DeltaLink": delta_link,
@@ -275,8 +275,8 @@ class AzureTableDeltaCursorStore:
         entity.update(
             {
                 "LeaseOwner": "",
-                "LeaseUntil": datetime.now(timezone.utc),
-                "UpdatedAt": datetime.now(timezone.utc),
+                "LeaseUntil": datetime.now(UTC),
+                "UpdatedAt": datetime.now(UTC),
             }
         )
         try:

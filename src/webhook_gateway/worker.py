@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Mapping, Protocol
+from typing import Any, Protocol
 
 from .analysis import OpenAIAnalysisProvider, ProviderRouter, validate_analysis
 from .events import EventEnvelope
 from .idempotency import IdempotencyStore
 from .payloads import EventPayloadStore
-
 
 OPENAI_TERMINAL_EVENTS = {
     "response.completed",
@@ -49,7 +49,7 @@ class ProcessingResult:
         return {**self.to_dict(), "checkpoint": dict(self.checkpoint)}
 
     @classmethod
-    def from_private_record(cls, value: Mapping[str, Any]) -> "ProcessingResult":
+    def from_private_record(cls, value: Mapping[str, Any]) -> ProcessingResult:
         output = value.get("output")
         checkpoint = value.get("checkpoint", {})
         if not isinstance(output, Mapping) or not isinstance(checkpoint, Mapping):

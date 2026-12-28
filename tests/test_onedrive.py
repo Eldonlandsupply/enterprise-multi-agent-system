@@ -47,7 +47,7 @@ def test_create_subscription_targets_business_onedrive_root():
     assert body["resource"] == "/drives/drive-1/root"
     assert body["changeType"] == "updated"
     assert body["lifecycleNotificationUrl"] == body["notificationUrl"]
-    assert datetime.fromisoformat(body["expirationDateTime"].replace("Z", "+00:00"))
+    assert datetime.fromisoformat(body["expirationDateTime"])
     assert request.headers["Authorization"] == "Bearer graph-token"
 
 

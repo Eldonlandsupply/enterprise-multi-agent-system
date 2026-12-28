@@ -1,10 +1,8 @@
 import json
-import socket
 import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from typing import Dict, Optional
 
 
 class Timeout(Exception):
@@ -15,12 +13,28 @@ class ConnectionError(Exception):
     """Raised when a network connection cannot be established."""
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # Never forward a GitHub bearer token across a redirect.
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirectHandler())
+
+
+def _require_https_url(url: str) -> str:
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
+        raise ConnectionError("GitHub API requests must use an HTTPS URL")
+    return url
+
+
 @dataclass
 class Response:
     status_code: int
     reason: str
     content: bytes
-    headers: Dict[str, str]
+    headers: dict[str, str]
 
     def json(self) -> object:
         return json.loads(self.content.decode() or "{}")
@@ -36,17 +50,19 @@ class Session:
         *,
         method: str,
         url: str,
-        params: Optional[Dict[str, object]] = None,
-        json: Optional[Dict[str, object]] = None,
-        headers: Optional[Dict[str, str]] = None,
-        timeout: Optional[float] = None,
+        params: dict[str, object] | None = None,
+        json: dict[str, object] | None = None,
+        headers: dict[str, str] | None = None,
+        timeout: float | None = None,
     ) -> Response:
         headers = headers or {}
-        full_url = self._prepare_url(url, params)
+        full_url = _require_https_url(self._prepare_url(url, params))
         data = self._prepare_body(json, headers)
-        request = urllib.request.Request(full_url, data=data, headers=headers, method=method)
+        request = urllib.request.Request(
+            full_url, data=data, headers=headers, method=method
+        )
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as resp:
+            with _OPENER.open(request, timeout=timeout) as resp:
                 return Response(
                     status_code=resp.status,
                     reason=resp.reason or "",
@@ -60,19 +76,21 @@ class Session:
                 content=exc.read(),
                 headers=dict(exc.headers or {}),
             )
-        except socket.timeout as exc:
-            raise Timeout(str(exc))
+        except TimeoutError as exc:
+            raise Timeout(str(exc)) from exc
         except urllib.error.URLError as exc:
-            raise ConnectionError(str(exc))
+            raise ConnectionError(str(exc)) from exc
 
     @staticmethod
-    def _prepare_url(url: str, params: Optional[Dict[str, object]]) -> str:
+    def _prepare_url(url: str, params: dict[str, object] | None) -> str:
         if not params:
             return url
         return f"{url}?{urllib.parse.urlencode(params, doseq=True)}"
 
     @staticmethod
-    def _prepare_body(json_body: Optional[Dict[str, object]], headers: Dict[str, str]) -> Optional[bytes]:
+    def _prepare_body(
+        json_body: dict[str, object] | None, headers: dict[str, str]
+    ) -> bytes | None:
         if json_body is None:
             return None
         headers.setdefault("Content-Type", "application/json")

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Mapping
+from datetime import UTC, datetime
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -19,7 +20,7 @@ class EventEnvelope:
     data: Mapping[str, Any]
     correlation_id: str
     received_at: str = field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+        default_factory=lambda: datetime.now(UTC).isoformat()
     )
     subject: str | None = None
     metadata: Mapping[str, Any] = field(default_factory=dict)
@@ -32,7 +33,7 @@ class EventEnvelope:
         return json.dumps(self.to_dict(), separators=(",", ":"), sort_keys=True)
 
     @classmethod
-    def from_dict(cls, value: Mapping[str, Any]) -> "EventEnvelope":
+    def from_dict(cls, value: Mapping[str, Any]) -> EventEnvelope:
         required = ("id", "source", "type", "data", "correlation_id")
         missing = [name for name in required if name not in value]
         if missing:
@@ -49,7 +50,7 @@ class EventEnvelope:
             data=value["data"],
             correlation_id=str(value["correlation_id"]),
             received_at=str(
-                value.get("received_at") or datetime.now(timezone.utc).isoformat()
+                value.get("received_at") or datetime.now(UTC).isoformat()
             ),
             subject=str(value["subject"]) if value.get("subject") else None,
             metadata=metadata,
@@ -57,7 +58,7 @@ class EventEnvelope:
         )
 
     @classmethod
-    def from_json(cls, value: str | bytes) -> "EventEnvelope":
+    def from_json(cls, value: str | bytes) -> EventEnvelope:
         parsed = json.loads(value)
         if not isinstance(parsed, Mapping):
             raise ValueError("Event envelope must be a JSON object")

@@ -26,6 +26,14 @@ def test_onedrive_subscription_validation_returns_exact_plain_text():
     assert response.mimetype == "text/plain"
 
 
+@pytest.mark.parametrize("token", ["", "bad\r\ntoken", "x" * 4097])
+def test_onedrive_subscription_validation_rejects_unsafe_tokens(token):
+    response = function_app.onedrive_webhook(request(params={"validationToken": token}))
+
+    assert response.status_code == 400
+    assert b"invalid_validation_token" in response.get_body()
+
+
 def test_body_limit_rejects_oversized_event(monkeypatch):
     monkeypatch.setenv("MAX_WEBHOOK_BYTES", "2")
 

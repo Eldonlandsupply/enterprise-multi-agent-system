@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import function_app
@@ -30,7 +30,7 @@ class Graph:
             "notificationUrl": kwargs["notification_url"],
             "lifecycleNotificationUrl": kwargs["lifecycle_notification_url"],
             "expirationDateTime": (
-                datetime.now(timezone.utc) + timedelta(days=28)
+                datetime.now(UTC) + timedelta(days=28)
             ).isoformat(),
         }
         self.subscriptions[value["id"]] = value

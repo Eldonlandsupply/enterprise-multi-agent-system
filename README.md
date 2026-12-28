@@ -39,7 +39,11 @@ The original GitHub-specific contract remains in
 ```powershell
 python -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt
 Copy-Item local.settings.example.json local.settings.json
+python -m ruff check function_app.py src tests scripts infra
+python scripts/validate_workflows.py
 python -m pytest tests/ -v --tb=short
+python -m pip_audit -r requirements.txt
+python -m pip_audit -r requirements-dev.txt
 func start
 ```
 

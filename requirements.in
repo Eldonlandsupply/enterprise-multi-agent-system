@@ -8,3 +8,10 @@ azure-identity>=1.17,<2
 azure-servicebus>=7.12,<8
 azure-storage-blob>=12.23,<13
 openai>=1.66,<3
+# Transitive security floors. Keep these until upstream pins catch up.
+certifi>=2026.10.19
+cryptography>=50.0.0
+multidict>=6.9.1
+pyjwt>=2.15.0
+urllib3>=2.8.0
+werkzeug>=3.1.9

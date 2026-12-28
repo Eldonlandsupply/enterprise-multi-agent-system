@@ -6,9 +6,9 @@ import sys
 def validate_runbook(path: str) -> int:
     """Validate a runbook JSON file against minimal schema requirements."""
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
-    except Exception as e:
+    except (OSError, json.JSONDecodeError) as e:
         print(f"Failed to read runbook: {e}")
         return 1
 

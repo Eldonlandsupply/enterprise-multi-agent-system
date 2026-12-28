@@ -27,7 +27,10 @@ def test_github_signature_accepts_exact_raw_body():
     verify_github_signature(body, signature, secret)
 
 
-@pytest.mark.parametrize("signature", ["", "sha1=abc", "sha256=" + "0" * 64])
+@pytest.mark.parametrize(
+    "signature",
+    ["", "sha1=abc", "sha256=" + "0" * 64, "sha256=short", "sha256=abcé"],
+)
 def test_github_signature_rejects_missing_or_invalid_values(signature):
     with pytest.raises(WebhookError) as exc_info:
         verify_github_signature(b"{}", signature, "test-secret")
@@ -72,6 +75,14 @@ def test_client_state_is_required_and_compared():
         verify_client_state("wrong", "expected")
 
     assert exc_info.value.code == "invalid_client_state"
+
+    with pytest.raises(WebhookError) as mismatch:
+        verify_client_state("expected-state", "expected")
+    assert mismatch.value.code == "invalid_client_state"
+
+    with pytest.raises(WebhookError) as non_ascii:
+        verify_client_state("expected-é", "expected")
+    assert non_ascii.value.code == "invalid_client_state"
 
     unresolved = "@Microsoft.KeyVault(SecretUri=https://vault.example/secrets/state)"
     with pytest.raises(WebhookError):

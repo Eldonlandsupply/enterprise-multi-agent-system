@@ -83,7 +83,7 @@ class Settings:
     anthropic_model: str | None
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls) -> Settings:
         return cls(
             app_env=os.getenv("APP_ENV", "development"),
             public_base_url=os.getenv("PUBLIC_BASE_URL", "").rstrip("/"),

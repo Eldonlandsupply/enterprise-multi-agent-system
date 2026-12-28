@@ -6,14 +6,24 @@ import argparse
 import json
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirectHandler())
 
 
 def bootstrap(base_url: str, function_key: str) -> dict:
     if not function_key:
         raise RuntimeError("WEBHOOK_GATEWAY_FUNCTION_KEY is required")
     endpoint = f"{base_url.rstrip('/')}/admin/onedrive/bootstrap"
-    if not endpoint.startswith("https://"):
+    parsed = urllib.parse.urlsplit(endpoint)
+    if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
         raise RuntimeError("The gateway base URL must use HTTPS")
     request = urllib.request.Request(
         endpoint,
@@ -26,7 +36,7 @@ def bootstrap(base_url: str, function_key: str) -> dict:
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=120) as response:
+        with _OPENER.open(request, timeout=120) as response:
             value = json.loads(response.read() or b"{}")
     except urllib.error.HTTPError as exc:
         details = exc.read().decode(errors="replace")

@@ -6,10 +6,10 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Any, Mapping, Protocol
-
+from datetime import UTC, datetime, timedelta
+from typing import Any, Protocol
 
 GRAPH_ROOT = "https://graph.microsoft.com/v1.0"
 GRAPH_SCOPE = "https://graph.microsoft.com/.default"
@@ -88,7 +88,7 @@ class GraphClient:
             )
         if len(client_state) > 128:
             raise ValueError("OneDrive client state must be at most 128 characters")
-        expiration = datetime.now(timezone.utc) + timedelta(days=lifetime_days)
+        expiration = datetime.now(UTC) + timedelta(days=lifetime_days)
         payload: dict[str, Any] = {
             "changeType": "updated",
             "notificationUrl": notification_url,
@@ -110,7 +110,7 @@ class GraphClient:
             raise ValueError(
                 "OneDrive subscription lifetime must be between 1 and 29 days"
             )
-        expiration = datetime.now(timezone.utc) + timedelta(days=lifetime_days)
+        expiration = datetime.now(UTC) + timedelta(days=lifetime_days)
         return self._request(
             "PATCH",
             f"/subscriptions/{subscription_id}",
