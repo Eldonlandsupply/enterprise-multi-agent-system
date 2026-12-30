@@ -199,7 +199,10 @@ resource functionApp 'Microsoft.Web/sites@2023-12-01' = {
     httpsOnly: true
     clientAffinityEnabled: false
     siteConfig: {
-      linuxFxVersion: 'Python|3.11'
+      // Python 3.13 is required by azure-functions 2.x. Linux Consumption (Y1)
+      // does not support Python 3.13; migrate the plan to Flex Consumption,
+      // Premium, or Dedicated before deploying this template.
+      linuxFxVersion: 'Python|3.13'
       ftpsState: 'Disabled'
       minTlsVersion: '1.2'
       alwaysOn: false

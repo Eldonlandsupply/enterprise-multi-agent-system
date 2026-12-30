@@ -36,6 +36,9 @@ The original GitHub-specific contract remains in
 
 ## Local validation
 
+Python 3.13 is required. `azure-functions` 2.x does not install on older
+interpreters.
+
 ```powershell
 python -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt
 Copy-Item local.settings.example.json local.settings.json
@@ -48,8 +51,8 @@ func start
 ```
 
 Dependency ranges live in `requirements.in` and `requirements-dev.in`; the two
-`.txt` files are universal Python 3.11 hash locks. Review dependency changes, then
-regenerate both locks with `uv pip compile --python-version 3.11 --universal
+`.txt` files are universal Python 3.13 hash locks. Review dependency changes, then
+regenerate both locks with `uv pip compile --python-version 3.13 --universal
 --generate-hashes` before committing them.
 
 Never commit `local.settings.json`, `.env`, API keys, webhook secrets, Graph tokens,
@@ -75,9 +78,13 @@ agent has a deep dive under `docs/agents/`.
 The Azure resource template is
 [`infra/bicep/webhook-gateway.bicep`](infra/bicep/webhook-gateway.bicep). It creates
 a Linux Function App, Service Bus queues with duplicate detection and dead-lettering,
-Storage, Application Insights, and Key Vault references. Deployment uses managed
-identity for Storage, Service Bus, Key Vault, and Microsoft Graph. The GitHub OIDC
-deployment principal receives narrowly scoped Function and package-Blob roles.
+Storage, Application Insights, and Key Vault references. The Function App runtime
+is Python 3.13. Azure Functions supports Python 3.13 on Flex Consumption, Premium,
+and Dedicated plans; Linux Consumption (Y1) stops at Python 3.12. Switch any
+already-deployed Function App to Python 3.13, and to a plan that supports 3.13,
+before merging this change. Deployment uses managed identity for Storage, Service
+Bus, Key Vault, and Microsoft Graph. The GitHub OIDC deployment principal receives
+narrowly scoped Function and package-Blob roles.
 
 Use feature branches off `main`, run the full test suite, and open a pull request.
 Secrets belong in Azure Key Vault or GitHub environment secrets, never source files.

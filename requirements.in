@@ -1,13 +1,13 @@
-# Direct runtime requirements. Compile for Python 3.11 with hashes into
+# Direct runtime requirements. Compile for Python 3.13 with hashes into
 # requirements.txt; production installs must use --require-hashes.
 anthropic[webhooks]>=0.118,<1
 azure-core>=1.30,<2
 azure-data-tables>=12.5,<13
-azure-functions>=1.21,<2
-azure-identity>=1.17,<2
-azure-servicebus>=7.12,<8
-azure-storage-blob>=12.23,<13
-openai>=1.66,<3
+azure-functions>=2.4.0,<3
+azure-identity>=1.27.1,<2
+azure-servicebus>=7.15.0,<8
+azure-storage-blob>=12.31.1,<13
+openai>=3.76.1,<4
 # Transitive security floors. Keep these until upstream pins catch up.
 certifi>=2026.10.19
 cryptography>=50.0.0

@@ -40,7 +40,9 @@ or dead-letter queues; clean them only after terminal settlement.
 
 ## 1. Prerequisites
 
-- Azure CLI, PowerShell 7+, Python 3.11, and Bicep.
+- Azure CLI, PowerShell 7+, Python 3.13, and Bicep. The Function App must run
+  Python 3.13 on a hosting plan that supports it (Flex Consumption, Premium, or
+  Dedicated). Linux Consumption (Y1) does not support Python 3.13.
 - An Azure subscription and resource group.
 - An infrastructure operator with resource deployment rights **and**
   `Microsoft.Authorization/roleAssignments/write`: Owner, or Contributor plus
