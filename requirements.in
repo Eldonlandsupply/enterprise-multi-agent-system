@@ -1,6 +1,6 @@
 # Direct runtime requirements. Compile for Python 3.13 with hashes into
 # requirements.txt; production installs must use --require-hashes.
-anthropic[webhooks]>=0.118,<1
+anthropic[webhooks]>=2.25.0,<3
 azure-core>=1.30,<2
 azure-data-tables>=12.5,<13
 azure-functions>=2.4.0,<3
