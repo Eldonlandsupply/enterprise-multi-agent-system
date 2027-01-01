@@ -56,7 +56,8 @@ regenerate both locks with `uv pip compile --python-version 3.13 --universal
 --generate-hashes` before committing them.
 
 Never commit `local.settings.json`, `.env`, API keys, webhook secrets, Graph tokens,
-or OneDrive download URLs.
+or OneDrive download URLs. Report suspected vulnerabilities privately as described
+in [SECURITY.md](SECURITY.md).
 
 ## Architecture
 

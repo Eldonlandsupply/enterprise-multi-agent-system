@@ -223,3 +223,25 @@ def test_blob_candidates_are_content_addressed_beneath_identity_path(monkeypatch
     assert first_name.rsplit("/", 1)[0] == second_name.rsplit("/", 1)[0]
     assert first_name != second_name
     assert len(container.blobs) == 2
+
+
+def test_blob_resolve_rejects_path_traversal_references(monkeypatch):
+    _install_fake_azure_blobs(monkeypatch)
+    store = AzureBlobEventPayloadStore("UseDevelopmentStorage=true", "webhook-payloads")
+    poisoned = EventEnvelope(
+        id="event-1",
+        source="github",
+        type="push",
+        data={
+            POINTER_KEY: {
+                "container": "webhook-payloads",
+                "name": "events/../../secrets.json",
+                "sha256": "a" * 64,
+            }
+        },
+        correlation_id="correlation-1",
+        metadata={"payload_offloaded": True},
+    )
+
+    with pytest.raises(RuntimeError, match="Invalid event payload reference"):
+        store.resolve(poisoned)

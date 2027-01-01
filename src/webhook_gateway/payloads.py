@@ -10,6 +10,9 @@ from typing import Protocol
 from .events import EventEnvelope, event_payload_hash
 
 POINTER_KEY = "_event_blob"
+_BLOB_NAME_RE = re.compile(
+    r"^events/[a-z0-9-]{1,64}/[a-f0-9]{64}/[a-f0-9]{64}\.json$"
+)
 
 
 class EventPayloadStore(Protocol):
@@ -115,7 +118,11 @@ class AzureBlobEventPayloadStore:
         container = str(reference.get("container") or "")
         blob_name = str(reference.get("name") or "")
         expected_hash = str(reference.get("sha256") or "")
-        if container != self._container_name or not blob_name.startswith("events/"):
+        if (
+            container != self._container_name
+            or ".." in blob_name
+            or not _BLOB_NAME_RE.fullmatch(blob_name)
+        ):
             raise RuntimeError("Invalid event payload reference")
         if not re.fullmatch(r"[a-f0-9]{64}", expected_hash):
             raise RuntimeError("Invalid event payload hash")

@@ -21,6 +21,11 @@ def test_client_rejects_non_https_base_url():
         GitHubApiClient(token="token", base_url="http://api.github.com")
 
 
+def test_client_rejects_base_url_userinfo():
+    with pytest.raises(ValueError, match="HTTPS"):
+        GitHubApiClient(token="token", base_url="https://user:pass@api.github.com")
+
+
 def test_get_repository_success():
     session = MagicMock()
     repo_payload = {

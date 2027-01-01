@@ -24,7 +24,12 @@ class GitHubApiClient:
         session: Session | None = None,
     ) -> None:
         parsed = urllib.parse.urlsplit(base_url)
-        if parsed.scheme != "https" or not parsed.netloc:
+        if (
+            parsed.scheme != "https"
+            or not parsed.netloc
+            or parsed.username
+            or parsed.password
+        ):
             raise ValueError("GitHub API base URL must be an HTTPS origin")
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
