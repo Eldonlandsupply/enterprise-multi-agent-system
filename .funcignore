@@ -7,6 +7,12 @@ __pycache__/
 .env
 .env.*
 !.env.example
+.webhook-deliveries.db*
+.webhook-results.db*
+*.pem
+*.key
+*.p12
+*.pfx
 docs/
 infra/
 scripts/

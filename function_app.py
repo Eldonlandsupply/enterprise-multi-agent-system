@@ -44,6 +44,13 @@ from src.webhook_gateway.worker import EventProcessor, ProcessingResult
 
 app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)
 LOGGER = logging.getLogger(__name__)
+_SECURITY_HEADERS = {
+    "Cache-Control": "no-store",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+}
 
 
 @lru_cache(maxsize=1)
@@ -145,6 +152,7 @@ def _json_response(value: Mapping[str, Any], status: int) -> func.HttpResponse:
         json.dumps(value, separators=(",", ":")),
         status_code=status,
         mimetype="application/json",
+        headers=_SECURITY_HEADERS,
     )
 
 
@@ -531,6 +539,7 @@ def onedrive_webhook(req: func.HttpRequest) -> func.HttpResponse:
             validation_token,
             status_code=200,
             mimetype="text/plain",
+            headers=_SECURITY_HEADERS,
         )
     started = perf_counter()
     try:

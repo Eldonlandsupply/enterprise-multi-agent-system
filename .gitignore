@@ -8,4 +8,12 @@ __pycache__/
 .python_packages/
 local.settings.json
 .webhook-deliveries.db*
+.webhook-results.db*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_rsa.pub
+credentials.json
 *.log

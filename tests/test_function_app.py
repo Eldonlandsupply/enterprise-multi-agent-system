@@ -24,6 +24,9 @@ def test_onedrive_subscription_validation_returns_exact_plain_text():
     assert response.status_code == 200
     assert response.get_body() == b"opaque token+value"
     assert response.mimetype == "text/plain"
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["X-Frame-Options"] == "DENY"
 
 
 @pytest.mark.parametrize("token", ["", "bad\r\ntoken", "x" * 4097])
@@ -41,3 +44,11 @@ def test_body_limit_rejects_oversized_event(monkeypatch):
         function_app._body(request(body=b"123"))
 
     assert exc_info.value.status_code == 413
+
+
+def test_json_error_responses_include_security_headers():
+    response = function_app._json_response({"status": "ready"}, 200)
+
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["Referrer-Policy"] == "no-referrer"
+    assert "default-src 'none'" in response.headers["Content-Security-Policy"]
